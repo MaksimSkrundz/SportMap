@@ -1,9 +1,16 @@
 const authDialog = document.getElementById('authDialog');
 
 document.addEventListener('click', function (event) {
-    if (event.target.closest('#userBtn, [data-open-auth]')) {
-        authDialog.showModal();
+    const trigger = event.target.closest('#userBtn, [data-open-auth]');
+    if (!trigger) return;
+
+    // Уже вошли: иконка ведёт в профиль, «Присоединиться» на главной — на карту
+    if (window.SportStore && window.SportStore.user()) {
+        window.location.href = trigger.id === 'userBtn' ? 'profile.html' : 'map.html';
+        return;
     }
+
+    authDialog.showModal();
 });
 
 authDialog.addEventListener('click', function (event) {

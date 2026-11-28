@@ -6,6 +6,7 @@
     <title>Найди партнёра - Гродно</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="css/style.css">
+    <script src="js/store.js"></script>
 </head>
 <body>
     <div class="page">
@@ -161,14 +162,8 @@
             <span class="footer__note">Учебный проект</span>
         </footer>
     </div>
-    <script>
-        const burger = document.getElementById('burger');
-        document.querySelectorAll('.nav a').forEach(function (link) {
-            link.addEventListener('click', function () {
-                burger.checked = false;
-            });
-        });
-    </script>
+    <script src="js/toast.js"></script>
+    <script src="js/nav.js"></script>
     <dialog class="auth-dialog" id="authDialog" aria-labelledby="authDialogTitle">
         <div class="auth-dialog__card">
             <button class="auth-dialog__close" type="button" aria-label="Закрыть" data-close>&times;</button>

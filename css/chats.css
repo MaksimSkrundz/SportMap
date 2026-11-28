@@ -1,0 +1,429 @@
+/* ===== Страница «Чаты» ===== */
+
+.page--chats {
+    height: 100vh;
+    height: 100dvh;
+}
+
+.chats {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+/* --- список чатов --- */
+.chats__list {
+    flex: 0 0 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    border-right: 1px solid var(--border);
+    background: #fff;
+    overflow-y: auto;
+}
+
+.chats__title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.2;
+}
+
+.chats__lead {
+    margin: -8px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.chat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chat-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.chat-item:hover {
+    border-color: var(--primary);
+}
+
+.chat-item--active {
+    border-color: var(--primary);
+    background: #F0FDFA;
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.chat-item:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.chat-item__avatar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--soft);
+    color: var(--primary);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.chat-item--closed .chat-item__avatar {
+    background: #E2E8F0;
+    color: var(--full);
+}
+
+.chat-item__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.chat-item__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.chat-item__name {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.chat-item__time {
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.chat-item__preview {
+    overflow: hidden;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.chat-item .chip {
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 3px 10px;
+    font-size: 12px;
+}
+
+.chats__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 24px;
+    border: 1px dashed var(--border);
+    border-radius: 16px;
+}
+
+.chats__empty[hidden] {
+    display: none;
+}
+
+.chats__empty-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.chats__empty-text {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* --- переписка --- */
+.conv {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+}
+
+.conv[hidden] {
+    display: none;
+}
+
+.conv--placeholder {
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+}
+
+.conv__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+}
+
+.conv__back {
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.conv__info {
+    flex: 1;
+    min-width: 0;
+}
+
+.conv__title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.conv__meta {
+    margin: 2px 0 0;
+    overflow: hidden;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Таймер «чат закроется через…» */
+.timer {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+}
+
+.timer__label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.timer__value {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.timer--open {
+    border-color: #99F6E4;
+    background: #F0FDFA;
+}
+
+.timer--open .timer__value {
+    color: var(--primary);
+}
+
+.timer--warn {
+    border-color: #FDE68A;
+    background: #FFFBEB;
+}
+
+.timer--warn .timer__value {
+    color: #B45309;
+}
+
+.conv__messages {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    overflow-y: auto;
+}
+
+.msg {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: min(70%, 520px);
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 16px 16px 16px 4px;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.msg__author {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.msg__text {
+    font-size: 15px;
+    white-space: pre-wrap;
+}
+
+.msg__time {
+    align-self: flex-end;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.msg--own {
+    align-self: flex-end;
+    border-color: var(--primary);
+    border-radius: 16px 16px 4px 16px;
+    background: var(--primary);
+    color: #fff;
+}
+
+.msg--own .msg__time {
+    color: #CCFBF1;
+}
+
+.msg--system {
+    align-self: center;
+    max-width: 90%;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 20px;
+    background: #E2E8F0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.conv__notice {
+    margin: 0;
+    padding: 12px 24px;
+    border-top: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.conv__notice[hidden] {
+    display: none;
+}
+
+.conv__form {
+    display: flex;
+    gap: 12px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--border);
+    background: #fff;
+}
+
+.conv__form .field__control {
+    flex: 1;
+}
+
+.conv__form .btn {
+    flex: none;
+}
+
+.conv__form .field__control:disabled,
+.conv__form .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+/* --- телефон: два экрана (список / переписка) --- */
+@media (max-width: 767px) {
+    .chats__list {
+        flex: 1;
+        padding: 20px 16px;
+        border-right: 0;
+    }
+
+    .conv {
+        flex: 1;
+    }
+
+    .conv--placeholder {
+        display: none !important;
+    }
+
+    .chats--conv .chats__list {
+        display: none;
+    }
+
+    .chats:not(.chats--conv) .conv {
+        display: none;
+    }
+
+    .conv__back {
+        display: flex;
+    }
+
+    .conv__head {
+        flex-wrap: wrap;
+        padding: 12px 16px;
+    }
+
+    .timer {
+        flex-basis: 100%;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .conv__meta {
+        white-space: normal;
+    }
+
+    .conv__messages {
+        padding: 16px;
+    }
+
+    .msg {
+        max-width: 85%;
+    }
+
+    .conv__notice,
+    .conv__form {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}

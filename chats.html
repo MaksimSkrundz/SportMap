@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чаты - Найди партнёра</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/chats.css">
+    <script src="js/store.js"></script>
+</head>
+<body>
+    <div class="page page--chats">
+        <header class="header">
+            <a class="logo" href="index.html" aria-label="Найди партнёра">
+                <svg class="logo__mark" viewBox="0 0 52 52" width="36" height="36" aria-hidden="true">
+                    <path class="logo__pin" d="M26 2C14 2 6 11 6 22c0 13 20 28 20 28s20-15 20-28C46 11 38 2 26 2z"></path>
+                    <circle class="logo__hole" cx="26" cy="22" r="11"></circle>
+                    <circle class="logo__dot" cx="26" cy="22" r="5"></circle>
+                </svg>
+                <span class="logo__text">Найди партнёра</span>
+            </a>
+
+            <input class="burger__input" type="checkbox" id="burger" aria-label="Открыть меню">
+            <label class="burger" for="burger">
+                <span class="burger__line"></span>
+                <span class="burger__line"></span>
+                <span class="burger__line"></span>
+            </label>
+
+            <nav class="nav">
+                <a class="nav__link" href="map.html">Карта</a>
+                <a class="nav__link nav__link--active" href="chats.html" aria-current="page">Чаты</a>
+                <a class="nav__link" href="index.html#groups">Группы сегодня</a>
+                <a class="nav__link" href="index.html#how">Как это работает</a>
+            </nav>
+
+            <div class="auth">
+                <a class="btn btn--outline" href="login.html">Войти</a>
+                <a class="btn btn--primary" href="register.html">Регистрация</a>
+                <button class="user" type="button" id="userBtn" aria-haspopup="dialog" aria-controls="authDialog" aria-label="Личный кабинет">
+                    <svg class="user__icon" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4"></circle>
+                        <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <main class="main chats" id="chats">
+            <aside class="chats__list" aria-label="Список чатов">
+                <h1 class="chats__title">Чаты</h1>
+                <p class="chats__lead">Чат группы открывается за 2 часа до встречи и закрывается, когда игра начинается.</p>
+
+                <ul class="chat-list" id="chatList"></ul>
+
+                <div class="chats__empty" id="chatsEmpty" hidden>
+                    <p class="chats__empty-title">Пока нет чатов</p>
+                    <p class="chats__empty-text">Присоединитесь к группе на карте, и её чат появится здесь.</p>
+                    <a class="btn btn--primary" href="map.html">Открыть карту</a>
+                </div>
+            </aside>
+
+            <section class="conv" id="conv" aria-label="Переписка" hidden>
+                <header class="conv__head">
+                    <button class="conv__back" type="button" id="convBack" aria-label="Назад к списку чатов">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M15 5l-7 7 7 7"></path>
+                        </svg>
+                    </button>
+                    <div class="conv__info">
+                        <h2 class="conv__title" id="convTitle"></h2>
+                        <p class="conv__meta" id="convMeta"></p>
+                    </div>
+                    <div class="timer" id="convTimer">
+                        <span class="timer__label" id="timerLabel"></span>
+                        <span class="timer__value" id="timerValue"></span>
+                    </div>
+                </header>
+
+                <div class="conv__messages" id="convMessages" role="log" aria-live="polite"></div>
+
+                <p class="conv__notice" id="convNotice" hidden></p>
+
+                <form class="conv__form" id="convForm" action="#" method="post" autocomplete="off">
+                    <input class="field__control" id="convInput" name="message" type="text" maxlength="300"
+                        placeholder="Напишите сообщение" aria-label="Сообщение">
+                    <button class="btn btn--primary" type="submit" id="convSend">Отправить</button>
+                </form>
+            </section>
+
+            <div class="conv conv--placeholder" id="convPlaceholder" hidden>
+                <p>Выберите чат слева</p>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/toast.js"></script>
+    <script src="js/nav.js"></script>
+    <script src="js/chats.js"></script>
+    <dialog class="auth-dialog" id="authDialog" aria-labelledby="authDialogTitle">
+        <div class="auth-dialog__card">
+            <button class="auth-dialog__close" type="button" aria-label="Закрыть" data-close>&times;</button>
+            <img class="auth-dialog__logo" src="img/logo.svg" alt="" width="72" height="72">
+            <h2 class="auth-dialog__title" id="authDialogTitle">Найди партнёра</h2>
+            <p class="auth-dialog__text">
+                Войдите или зарегистрируйтесь, чтобы ставить метки на карте Гродно,
+                присоединяться к группам и общаться в чате.
+            </p>
+            <div class="auth-dialog__actions">
+                <a class="btn btn--primary btn--lg" href="login.html">Войти</a>
+                <a class="btn btn--outline btn--lg" href="register.html">Регистрация</a>
+            </div>
+        </div>
+    </dialog>
+
+    <script src="js/auth-dialog.js"></script>
+</body>
+</html>

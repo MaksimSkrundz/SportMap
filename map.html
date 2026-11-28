@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/map.css">
+    <script src="js/store.js"></script>
 </head>
 <body>
     <div class="page page--map">   
@@ -105,54 +106,14 @@
                     </div>
                 </div>
 
-                <p class="sidebar__count">Найдено 4 группы</p>
+                <p class="sidebar__count"></p>
 
-                <ul class="results">
-                    <li class="results__item" data-sport="volleyball">
-                        <a data-group="1" class="result" href="#popup">
-                            <span class="result__row">
-                                <span class="chip chip--soft">Набирается</span>
-                                <span class="result__time">18:00</span>
-                            </span>
-                            <span class="result__name">Волейбол</span>
-                            <span class="result__text">Парк Жилибера</span>
-                            <span class="result__text">3 из 6 · чат с 16:00</span>
-                        </a>
-                    </li>
-                    <li class="results__item" data-sport="badminton">
-                        <a data-group="2" class="result" href="#popup">
-                            <span class="result__row">
-                                <span class="chip chip--amber">Нужен 1 игрок</span>
-                                <span class="result__time">19:30</span>
-                            </span>
-                            <span class="result__name">Бадминтон</span>
-                            <span class="result__text">Спорткомплекс в центре</span>
-                            <span class="result__text">1 из 2 · чат с 17:30</span>
-                        </a>
-                    </li>
-                    <li class="results__item" data-sport="basketball">
-                        <a data-group="3" class="result" href="#popup">
-                            <span class="result__row">
-                                <span class="chip chip--soft">Набирается</span>
-                                <span class="result__time">20:00</span>
-                            </span>
-                            <span class="result__name">Баскетбол</span>
-                            <span class="result__text">Площадка у ЦСК «Неман»</span>
-                            <span class="result__text">4 из 10 · чат с 18:00</span>
-                        </a>
-                    </li>
-                    <li class="results__item" data-sport="tennis">
-                        <a data-group="4" class="result" href="#popup">
-                            <span class="result__row">
-                                <span class="chip chip--full">Набрано</span>
-                                <span class="result__time">21:00</span>
-                            </span>
-                            <span class="result__name">Теннис</span>
-                            <span class="result__text">Корты на Фолюш</span>
-                            <span class="result__text">4 из 4 · чат с 19:00</span>
-                        </a>
-                    </li>
-                </ul>
+                <ul class="results"></ul>
+
+                <div class="results__empty" id="resultsEmpty" hidden>
+                    <p class="results__empty-title">Групп не найдено</p>
+                    <p class="results__empty-text">Здесь пока никого нет. Кликните на карту и поставьте первую метку.</p>
+                </div>
             </aside>
 
             <section class="map-area" aria-label="Карта">
@@ -164,23 +125,85 @@
                     <li class="legend__item"><span class="legend__dot legend__dot--primary"></span>Набирается</li>
                     <li class="legend__item"><span class="legend__dot legend__dot--accent"></span>Скоро</li>
                     <li class="legend__item"><span class="legend__dot legend__dot--full"></span>Набрано</li>
-                    <li class="legend__item"><span class="legend__dot legend__dot--ink"></span>Чат открыт</li>
                 </ul>
             </section>
 
         </main>
     </div>
 
+    <dialog class="mark-dialog" id="markDialog" aria-labelledby="markDialogTitle" tabindex="-1" autofocus>
+        <form class="mark-form" id="markForm" action="#" method="post" novalidate>
+            <div class="mark-form__head">
+                <h2 class="mark-form__title" id="markDialogTitle">Новая метка</h2>
+                <button class="auth-dialog__close" type="button" aria-label="Закрыть" data-close>&times;</button>
+            </div>
+            <p class="mark-form__coords" id="markCoords"></p>
+
+            <fieldset class="mark-form__group">
+                <legend class="field__label">Активность</legend>
+                <div class="filters__row">
+                        <label class="filter">
+                            <input class="filter__input" type="radio" name="markSport" value="volleyball" required>
+                            <span class="filter__text">Волейбол</span>
+                        </label>
+                        <label class="filter">
+                            <input class="filter__input" type="radio" name="markSport" value="basketball" required>
+                            <span class="filter__text">Баскетбол</span>
+                        </label>
+                        <label class="filter">
+                            <input class="filter__input" type="radio" name="markSport" value="football" required>
+                            <span class="filter__text">Футбол</span>
+                        </label>
+                        <label class="filter">
+                            <input class="filter__input" type="radio" name="markSport" value="tennis" required>
+                            <span class="filter__text">Теннис</span>
+                        </label>
+                        <label class="filter">
+                            <input class="filter__input" type="radio" name="markSport" value="badminton" required>
+                            <span class="filter__text">Бадминтон</span>
+                        </label>
+                </div>
+            </fieldset>
+
+            <div class="mark-form__row">
+                <div class="field">
+                    <label class="field__label" for="markTime">Время встречи</label>
+                    <input class="field__control" id="markTime" name="time" type="time" required>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="markTotal">Сколько человек нужно</label>
+                    <input class="field__control" id="markTotal" name="total" type="number"
+                        min="2" max="30" step="1" value="4" inputmode="numeric" required>
+                </div>
+            </div>
+
+            <div class="field">
+                <label class="field__label" for="markPlace">Место</label>
+                <input class="field__control" id="markPlace" name="place" type="text" maxlength="60"
+                    placeholder="Например, площадка у школы №5">
+            </div>
+
+            <div class="field">
+                <label class="field__label" for="markDesc">Описание</label>
+                <textarea class="field__control" id="markDesc" name="desc" rows="3" maxlength="200"
+                    placeholder="Уровень игры, что взять с собой"></textarea>
+                <span class="field__hint" id="markDescCount">0 / 200</span>
+            </div>
+
+            <p class="mark-form__error" id="markError" role="alert" hidden></p>
+
+            <div class="mark-form__actions">
+                <button class="btn btn--outline" type="button" data-close>Отмена</button>
+                <button class="btn btn--primary" type="submit">Поставить метку</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="https://api-maps.yandex.ru/v3/?apikey=1e3ed427-2f0c-4e97-90f7-6714844643f2&lang=ru_RU"></script>
+    <script src="js/data.js"></script>
+    <script src="js/toast.js"></script>
     <script src="js/map.js"></script>
-    <script>
-        const burger = document.getElementById('burger');
-        document.querySelectorAll('.nav a').forEach(function (link) {
-            link.addEventListener('click', function () {
-                burger.checked = false;
-            });
-        });
-    </script>
+    <script src="js/nav.js"></script>
     <dialog class="auth-dialog" id="authDialog" aria-labelledby="authDialogTitle">
         <div class="auth-dialog__card">
             <button class="auth-dialog__close" type="button" aria-label="Закрыть" data-close>&times;</button>

@@ -102,6 +102,10 @@ html {
     color: var(--primary);
 }
 
+.nav__link--active {
+    color: var(--primary);
+}
+
 .auth {
     display: flex;
     align-items: center;
@@ -869,4 +873,102 @@ body:has(.auth-dialog[open]) {
     .auth-dialog[open] {
         animation: none;
     }
+}
+/* ===== Короткое уведомление (js/toast.js) ===== */
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 1000;
+    max-width: calc(100vw - 32px);
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.25);
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast--show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        transition: none;
+    }
+}
+
+/* ===== Шапка после входа (js/store.js ставит .is-auth на <html>) ===== */
+.is-auth .auth .btn {
+    display: none;
+}
+
+.user--active {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+/* ===== Ошибки в формах (js/forms.js) ===== */
+.field__error {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #B91C1C;
+}
+
+.field__error[hidden] {
+    display: none;
+}
+
+.field__control--invalid,
+.field__control--invalid:focus {
+    border-color: #DC2626;
+    outline-color: #DC2626;
+}
+
+/* ===== Страница 404 ===== */
+.notfound {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 40px 24px;
+    text-align: center;
+}
+
+.notfound__code {
+    margin: 8px 0 0;
+    font-size: 96px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--primary);
+}
+
+.notfound__title {
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.2;
+}
+
+.notfound__text {
+    margin: 0;
+    max-width: 420px;
+    color: var(--muted);
+}
+
+.notfound__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 16px;
 }

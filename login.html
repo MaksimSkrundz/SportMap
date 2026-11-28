@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/auth.css">
+    <script src="js/store.js"></script>
 </head>
 <body>
     <div class="login">
@@ -37,7 +38,7 @@
             <div class="card">
                 <h1 class="card__title">Войти</h1>
                 <p class="card__lead">Введите логин и пароль, чтобы откликаться на группы и писать в чат.</p>
-                <form class="form" action="#" method="post">
+                <form class="form" action="#" method="post" data-form="login" novalidate>
                     <div class="field">
                         <label class="field__label" for="login">Логин</label>
                         <input class="field__control" id="login" name="login" type="text"
@@ -57,5 +58,6 @@
             </div>
         </main>
     </div>
+    <script src="js/forms.js"></script>
 </body>
 </html>
