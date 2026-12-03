@@ -147,6 +147,7 @@
 
 .map-area {
     position: relative;
+    z-index: 0;
     flex: 1;
     min-height: 680px;
     overflow: hidden;
@@ -159,7 +160,6 @@
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 0;
     font: inherit;
 }
 
@@ -168,24 +168,27 @@
     cursor: grab !important;
 }
 
-.map-area__canvas .ypin,
-.map-area__canvas button,
-.map-area__canvas a,
+.map-area__canvas .sm-pin,
+.map-area__canvas .leaflet-control a,
+.map-area__canvas .leaflet-control button,
+.map-area__canvas .leaflet-popup a,
+.map-area__canvas .leaflet-popup button,
 .map-area__canvas [role="button"] {
     cursor: pointer !important;
 }
 
-.map-area__canvas .ypopup,
-.map-area__canvas .ypopup * {
+.map-area__canvas .leaflet-popup,
+.map-area__canvas .leaflet-popup * {
     cursor: default !important;
 }
 
-.map-area__canvas .ypopup button {
+.map-area__canvas .leaflet-popup a,
+.map-area__canvas .leaflet-popup button {
     cursor: pointer !important;
 }
 
-.map-area__canvas.is-dragging,
-.map-area__canvas.is-dragging * {
+.map-area__canvas.leaflet-dragging,
+.map-area__canvas.leaflet-dragging * {
     cursor: grabbing !important;
 }
 
@@ -193,7 +196,7 @@
     position: absolute;
     top: 24px;
     right: 24px;
-    z-index: 2;
+    z-index: 650;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -219,7 +222,7 @@
     position: absolute;
     top: 24px;
     left: 24px;
-    z-index: 2;
+    z-index: 650;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -251,16 +254,13 @@
 .legend__dot--accent { background: var(--accent); }
 .legend__dot--full { background: var(--full); }
 
-.ymarker {
-    position: relative;
-    width: 0;
-    height: 0;
+.sm-marker {
+    background: transparent;
+    border: 0;
 }
 
-.ypin {
-    position: absolute;
-    left: -17px;
-    top: -17px;
+.sm-pin {
+    display: block;
     width: 34px;
     height: 34px;
     padding: 0;
@@ -272,72 +272,52 @@
     transition: transform 0.2s;
 }
 
-.ypin:hover,
-.ypin:focus-visible {
+.sm-pin:hover,
+.sm-pin:focus-visible {
     transform: scale(1.2);
 }
 
-.ypin--primary { background: var(--primary); }
-.ypin--accent { background: var(--accent); }
-.ypin--full { background: var(--full); }
+.sm-pin--primary { background: var(--primary); }
+.sm-pin--accent { background: var(--accent); }
+.sm-pin--full { background: var(--full); }
 
-.ypopup {
-    position: absolute;
-    bottom: 28px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 240px;
-    padding: 16px 18px;
+.sm-popup .leaflet-popup-content-wrapper {
+    padding: 0;
     border-radius: 18px;
     background: #fff;
     box-shadow: 0 12px 24px rgba(15, 23, 42, 0.18);
+}
+
+.sm-popup .leaflet-popup-content {
+    width: 240px !important;
+    margin: 16px 18px;
     font-size: 14px;
     line-height: 1.4;
-    cursor: default;
 }
 
-.ypopup[hidden] {
-    display: none;
+/* Leaflet задаёт p отступ 18px — внутри карточки он не нужен */
+.sm-popup .gp__text {
+    margin: 0;
 }
 
-.ypopup--below {
-    bottom: auto;
-    top: 28px;
+.sm-popup .leaflet-popup-tip {
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.18);
 }
 
-.ypopup--below::after {
-    bottom: auto;
-    top: -8px;
-}
-
-.ypopup::after {
-    content: "";
-    position: absolute;
-    left: calc(50% - var(--shift, 0px));
-    bottom: -8px;
-    width: 16px;
-    height: 16px;
-    background: #fff;
-    transform: translateX(-50%) rotate(45deg);
-    border-radius: 3px;
-}
-
-.ypopup__close {
-    position: absolute;
+.sm-popup .leaflet-popup-close-button {
     top: 8px;
     right: 8px;
     width: 28px;
     height: 28px;
-    border: 0;
+    padding: 0;
     border-radius: 50%;
-    background: transparent;
     color: var(--muted);
     font-size: 20px;
-    line-height: 1;
-    cursor: pointer;
+    line-height: 28px;
+    text-align: center;
 }
 
-.ypopup__close:hover {
+.sm-popup .leaflet-popup-close-button:hover {
     background: var(--bg);
     color: var(--ink);
 }

@@ -2,45 +2,14 @@
     'use strict';
 
     var MIN = 60000;
-    var CHAT_WINDOW = 120 * MIN; // чат открывается за 2 часа до встречи
-    var NOW = Date.now();
-
-    // Пока без сервера: примерные чаты. Время встречи считаем от «сейчас», чтобы таймеры были живыми.
-    // startsAt — когда начинается встреча (в этот момент чат закрывается).
-    var chats = [
-        {
-            id: 1, name: 'Волейбол', place: 'Парк Жилибера', total: 6, members: 3,
-            startsAt: NOW + 95 * MIN,
-            messages: [
-                { from: 'Анна', text: 'Привет! Я возьму мяч и сетку.', at: NOW - 24 * MIN },
-                { from: 'Максим', text: 'Класс. Встречаемся у главного входа?', at: NOW - 18 * MIN },
-                { from: 'Анна', text: 'Да, у фонтана. Буду за 10 минут.', at: NOW - 15 * MIN }
-            ]
-        },
-        {
-            id: 2, name: 'Бадминтон', place: 'Спорткомплекс в центре', total: 2, members: 1,
-            startsAt: NOW + 40 * MIN,
-            messages: [
-                { from: 'Олег', text: 'Ракетки есть, воланы тоже. Играем на двоих?', at: NOW - 50 * MIN }
-            ]
-        },
-        {
-            id: 3, name: 'Баскетбол', place: 'Площадка у ЦСК «Неман»', total: 10, members: 4,
-            startsAt: NOW + 300 * MIN,
-            messages: []
-        },
-        {
-            id: 4, name: 'Теннис', place: 'Корты на Фолюш', total: 4, members: 4,
-            startsAt: NOW - 90 * MIN,
-            messages: [
-                { from: 'Игорь', text: 'Спасибо за игру, было здорово!', at: NOW - 95 * MIN },
-                { from: 'Вы', own: true, text: 'Взаимно, в следующий раз повторим.', at: NOW - 92 * MIN }
-            ]
-        }
-    ];
+    var CHAT_WINDOW = 120 * MIN;
+    var Store = window.SportStore;
 
     var listEl = document.getElementById('chatList');
     var emptyEl = document.getElementById('chatsEmpty');
+    var emptyTitle = document.getElementById('chatsEmptyTitle');
+    var emptyText = document.getElementById('chatsEmptyText');
+    var emptyLink = document.getElementById('chatsEmptyLink');
     var chatsEl = document.getElementById('chats');
     var convEl = document.getElementById('conv');
     var placeholderEl = document.getElementById('convPlaceholder');
@@ -56,30 +25,55 @@
     var sendBtn = document.getElementById('convSend');
     var backBtn = document.getElementById('convBack');
 
+    var chats = [];
     var activeId = null;
     var lastStates = {};
+    var isGuest = false;
 
-    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    function pad(number) {
+        return number < 10 ? '0' + number : String(number);
+    }
 
-    function clock(ts) {
-        var d = new Date(ts);
-        return pad(d.getHours()) + ':' + pad(d.getMinutes());
+    // Время показываем по Минску, чтобы оно совпадало с временем метки на карте
+    var timeFormat = null;
+    try {
+        timeFormat = new Intl.DateTimeFormat('ru-RU', {
+            timeZone: 'Europe/Minsk',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23'
+        });
+    } catch (error) {
+        timeFormat = null;
+    }
+
+    function clock(value) {
+        var date = new Date(value);
+        if (timeFormat) return timeFormat.format(date);
+        return pad(date.getHours()) + ':' + pad(date.getMinutes());
+    }
+
+    function startOf(chat) {
+        return new Date(chat.startsAt).getTime();
     }
 
     // 'upcoming' — ещё не открылся, 'open' — идёт, 'closed' — закрыт
     function stateOf(chat) {
         var now = Date.now();
-        if (now < chat.startsAt - CHAT_WINDOW) return 'upcoming';
-        if (now < chat.startsAt) return 'open';
+        var start = startOf(chat);
+        if (now < start - CHAT_WINDOW) return 'upcoming';
+        if (now < start) return 'open';
         return 'closed';
     }
 
     function fmtDuration(ms) {
         var total = Math.max(0, Math.ceil(ms / 1000));
-        var h = Math.floor(total / 3600);
-        var m = Math.floor((total % 3600) / 60);
-        var s = total % 60;
-        return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
+        var hours = Math.floor(total / 3600);
+        var minutes = Math.floor((total % 3600) / 60);
+        var seconds = total % 60;
+        return hours > 0
+            ? hours + ':' + pad(minutes) + ':' + pad(seconds)
+            : pad(minutes) + ':' + pad(seconds);
     }
 
     function findChat(id) {
@@ -96,26 +90,51 @@
     };
 
     function previewOf(chat, state) {
-        var last = chat.messages[chat.messages.length - 1];
-        if (state === 'upcoming') return 'Откроется в ' + clock(chat.startsAt - CHAT_WINDOW);
+        if (state === 'upcoming') {
+            return 'Откроется в ' + clock(startOf(chat) - CHAT_WINDOW);
+        }
+        var last = chat.lastMessage;
         if (!last) return 'Сообщений пока нет';
         return (last.own ? 'Вы: ' : last.from + ': ') + last.text;
+    }
+
+    function setDefaultEmpty() {
+        emptyTitle.textContent = 'Пока нет чатов';
+        emptyText.textContent = 'Присоединитесь к группе на карте, и её чат появится здесь.';
+        emptyLink.textContent = 'Открыть карту';
+        emptyLink.href = Store.url('map.php');
+    }
+
+    function showGuest() {
+        isGuest = true;
+        chats = [];
+        activeId = null;
+        listEl.innerHTML = '';
+        chatsEl.classList.remove('chats--conv');
+        convEl.hidden = true;
+        placeholderEl.hidden = true;
+        emptyEl.hidden = false;
+        emptyTitle.textContent = 'Войдите в аккаунт';
+        emptyText.textContent = 'Чтобы видеть чаты своих групп, войдите или зарегистрируйтесь.';
+        emptyLink.textContent = 'Войти';
+        emptyLink.href = Store.url('login.php');
     }
 
     /* ===== Список ===== */
 
     function renderList() {
         listEl.innerHTML = '';
+
         chats.forEach(function (chat) {
             var state = stateOf(chat);
             var chip = STATE_CHIP[state];
-            var last = chat.messages[chat.messages.length - 1];
+            var last = chat.lastMessage;
 
             var li = document.createElement('li');
-            var a = document.createElement('a');
-            a.className = 'chat-item chat-item--' + state + (chat.id === activeId ? ' chat-item--active' : '');
-            a.href = '#chat-' + chat.id;
-            a.dataset.chat = chat.id;
+            var link = document.createElement('a');
+            link.className = 'chat-item chat-item--' + state + (chat.id === activeId ? ' chat-item--active' : '');
+            link.href = '#chat-' + chat.id;
+            link.dataset.chat = chat.id;
 
             var avatar = document.createElement('span');
             avatar.className = 'chat-item__avatar';
@@ -126,12 +145,15 @@
 
             var row = document.createElement('span');
             row.className = 'chat-item__row';
+
             var name = document.createElement('span');
             name.className = 'chat-item__name';
             name.textContent = chat.name;
+
             var time = document.createElement('span');
             time.className = 'chat-item__time';
             time.textContent = last && state !== 'upcoming' ? clock(last.at) : clock(chat.startsAt);
+
             row.appendChild(name);
             row.appendChild(time);
 
@@ -146,31 +168,37 @@
             body.appendChild(row);
             body.appendChild(preview);
             body.appendChild(badge);
-            a.appendChild(avatar);
-            a.appendChild(body);
-            li.appendChild(a);
+            link.appendChild(avatar);
+            link.appendChild(body);
+            li.appendChild(link);
             listEl.appendChild(li);
         });
+
         emptyEl.hidden = chats.length > 0;
+        if (!isGuest) setDefaultEmpty();
     }
 
     /* ===== Переписка ===== */
 
-    function messageEl(m) {
+    function messageEl(message) {
         var div = document.createElement('div');
-        div.className = 'msg' + (m.own ? ' msg--own' : '');
-        if (!m.own) {
+        div.className = 'msg' + (message.own ? ' msg--own' : '');
+
+        if (!message.own) {
             var author = document.createElement('span');
             author.className = 'msg__author';
-            author.textContent = m.from;
+            author.textContent = message.from;
             div.appendChild(author);
         }
+
         var text = document.createElement('span');
         text.className = 'msg__text';
-        text.textContent = m.text;
+        text.textContent = message.text;
+
         var time = document.createElement('span');
         time.className = 'msg__time';
-        time.textContent = clock(m.at);
+        time.textContent = clock(message.at);
+
         div.appendChild(text);
         div.appendChild(time);
         return div;
@@ -195,22 +223,38 @@
             ' · ' + chat.members + ' из ' + chat.total;
 
         messagesEl.innerHTML = '';
+
         if (state === 'upcoming') {
-            messagesEl.appendChild(systemEl('Чат откроется в ' + clock(chat.startsAt - CHAT_WINDOW)));
+            messagesEl.appendChild(systemEl('Чат откроется в ' + clock(startOf(chat) - CHAT_WINDOW)));
+        } else if (!chat.messages) {
+            messagesEl.appendChild(systemEl('Загрузка сообщений…'));
         } else {
-            messagesEl.appendChild(systemEl('Чат открылся в ' + clock(chat.startsAt - CHAT_WINDOW) +
+            messagesEl.appendChild(systemEl('Чат открылся в ' + clock(startOf(chat) - CHAT_WINDOW) +
                 '. Договоритесь, где встретитесь.'));
-            chat.messages.forEach(function (m) { messagesEl.appendChild(messageEl(m)); });
-            if (state === 'closed') messagesEl.appendChild(systemEl('Чат закрыт, встреча началась'));
+            chat.messages.forEach(function (message) {
+                messagesEl.appendChild(messageEl(message));
+            });
+            if (state === 'closed') {
+                messagesEl.appendChild(systemEl('Чат закрыт, встреча началась'));
+            }
         }
 
-        var canWrite = state === 'open';
+        var loaded = Array.isArray(chat.messages);
+        var canWrite = state === 'open' && loaded;
         inputEl.disabled = !canWrite;
         sendBtn.disabled = !canWrite;
-        inputEl.placeholder = canWrite ? 'Напишите сообщение' : 'Писать пока нельзя';
+        inputEl.placeholder = canWrite
+            ? 'Напишите сообщение'
+            : (state === 'open' ? 'Загрузка чата…' : 'Писать пока нельзя');
         noticeEl.hidden = canWrite;
-        if (state === 'upcoming') noticeEl.textContent = 'Писать можно за 2 часа до встречи, с ' + clock(chat.startsAt - CHAT_WINDOW) + '.';
-        if (state === 'closed') noticeEl.textContent = 'Чат закрыт. Он работает только до начала встречи.';
+
+        if (state === 'upcoming') {
+            noticeEl.textContent = 'Писать можно за 2 часа до встречи, с ' +
+                clock(startOf(chat) - CHAT_WINDOW) + '.';
+        }
+        if (state === 'closed') {
+            noticeEl.textContent = 'Чат закрыт. Он работает только до начала встречи.';
+        }
 
         updateTimer(chat);
         scrollDown();
@@ -222,13 +266,13 @@
         timerEl.className = 'timer';
 
         if (state === 'open') {
-            var left = chat.startsAt - now;
+            var left = startOf(chat) - now;
             timerLabel.textContent = 'Чат закроется через';
             timerValue.textContent = fmtDuration(left);
             timerEl.classList.add(left < 10 * MIN ? 'timer--warn' : 'timer--open');
         } else if (state === 'upcoming') {
             timerLabel.textContent = 'Чат откроется через';
-            timerValue.textContent = fmtDuration(chat.startsAt - CHAT_WINDOW - now);
+            timerValue.textContent = fmtDuration(startOf(chat) - CHAT_WINDOW - now);
         } else {
             timerLabel.textContent = 'Чат закрыт';
             timerValue.textContent = '';
@@ -242,11 +286,30 @@
     }
 
     function parseHash() {
-        var m = /^#chat-(\d+)$/.exec(location.hash);
-        return m ? Number(m[1]) : null;
+        var match = /^#chat-(\d+)$/.exec(location.hash);
+        return match ? Number(match[1]) : null;
     }
 
-    function showChat(id) {
+    async function loadMessages(chat) {
+        if (Array.isArray(chat.messages) || chat.loading) return;
+
+        chat.loading = true;
+
+        try {
+            var data = await Store.chats(chat.id);
+            Object.assign(chat, data.chat);
+        } catch (error) {
+            if (error.status === 401) {
+                showGuest();
+                return;
+            }
+            window.showToast(error.message);
+        } finally {
+            chat.loading = false;
+        }
+    }
+
+    async function showChat(id) {
         var chat = id === null ? null : findChat(id);
 
         // На компьютере всегда показываем какой-нибудь чат
@@ -260,11 +323,24 @@
         convEl.hidden = !chat;
         placeholderEl.hidden = !!chat || !chats.length || !isDesktop();
 
-        if (chat) renderConv(chat);
         renderList();
+
+        if (!chat) return;
+
+        renderConv(chat);
+
+        if (!Array.isArray(chat.messages)) {
+            await loadMessages(chat);
+            if (activeId === chat.id) {
+                renderConv(chat);
+                renderList();
+            }
+        }
     }
 
-    window.addEventListener('hashchange', function () { showChat(parseHash()); });
+    window.addEventListener('hashchange', function () {
+        showChat(parseHash());
+    });
 
     // Переход между телефоном и компьютером (а не любое изменение размера окна)
     window.matchMedia('(min-width: 768px)').addEventListener('change', function () {
@@ -279,25 +355,43 @@
 
     /* ===== Отправка сообщения ===== */
 
-    formEl.addEventListener('submit', function (event) {
+    formEl.addEventListener('submit', async function (event) {
         event.preventDefault();
+
         var chat = findChat(activeId);
         var text = inputEl.value.trim();
-        if (!chat || !text || stateOf(chat) !== 'open') return;
+        if (!chat || !text || stateOf(chat) !== 'open' || !Array.isArray(chat.messages)) return;
 
-        var message = { from: 'Вы', own: true, text: text, at: Date.now() };
-        chat.messages.push(message);
-        messagesEl.appendChild(messageEl(message));
-        inputEl.value = '';
-        scrollDown();
-        renderList();
-        inputEl.focus();
+        sendBtn.disabled = true;
+
+        try {
+            var data = await Store.sendMessage(chat.id, text);
+
+            chat.messages = chat.messages || [];
+            chat.messages.push(data.message);
+            chat.lastMessage = data.message;
+
+            messagesEl.appendChild(messageEl(data.message));
+            inputEl.value = '';
+            scrollDown();
+            renderList();
+            inputEl.focus();
+        } catch (error) {
+            if (error.status === 401) {
+                showGuest();
+                return;
+            }
+            window.showToast(error.message);
+        } finally {
+            sendBtn.disabled = stateOf(chat) !== 'open';
+        }
     });
 
     /* ===== Таймер: раз в секунду ===== */
 
     setInterval(function () {
         var changed = false;
+
         chats.forEach(function (chat) {
             var state = stateOf(chat);
             if (lastStates[chat.id] !== state) {
@@ -308,13 +402,48 @@
 
         var chat = findChat(activeId);
         if (changed) {
-            if (chat) renderConv(chat);
+            if (chat) {
+                renderConv(chat);
+
+                // Чат только что открылся, а сообщения ещё не загружены
+                if (stateOf(chat) !== 'upcoming' && !Array.isArray(chat.messages)) {
+                    loadMessages(chat).then(function () {
+                        if (activeId === chat.id) {
+                            renderConv(chat);
+                            renderList();
+                        }
+                    });
+                }
+            }
             renderList();
         } else if (chat) {
             updateTimer(chat);
         }
     }, 1000);
 
-    chats.forEach(function (chat) { lastStates[chat.id] = stateOf(chat); });
-    showChat(parseHash());
+    async function load() {
+        if (!Store.user()) {
+            showGuest();
+            return;
+        }
+
+        try {
+            var data = await Store.chats();
+            chats = data.chats || [];
+            chats.forEach(function (chat) {
+                lastStates[chat.id] = stateOf(chat);
+            });
+            renderList();
+            await showChat(parseHash());
+        } catch (error) {
+            if (error.status === 401) {
+                showGuest();
+                return;
+            }
+            window.showToast(error.message);
+            renderList();
+        }
+    }
+
+    load();
 })();

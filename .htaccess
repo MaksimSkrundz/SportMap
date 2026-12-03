@@ -1,0 +1,14 @@
+Options -Indexes
+DirectoryIndex index.php index.html
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Служебные папки и git-историю нельзя открывать напрямую
+    RewriteRule ^(includes|database|\.git)(/|$) - [F,L]
+
+    # Несуществующие адреса отдаём странице 404
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ 404.php [L]
+</IfModule>

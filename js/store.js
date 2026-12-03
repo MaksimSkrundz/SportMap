@@ -1,94 +1,200 @@
-// Временная «сессия» и хранилище на localStorage, пока нет PHP и базы.
-// Подключается в <head> каждой страницы, чтобы шапка не «мигала».
-// Когда появится сервер, замените функции этого файла запросами к PHP, остальной код менять не придётся.
+// Клиент API SportMap. Пользователь приходит с сервера (window.SPORT_USER),
+// поэтому шапка не «мигает» после загрузки страницы.
 (function () {
     'use strict';
 
-    var USER_KEY = 'sportmap:user';
+    var BASE = String(window.SPORT_BASE || '').replace(/\/$/, '');
     var FLASH_KEY = 'sportmap:flash';
+    var RETURN_KEY = 'sportmap:return';
+    var user = window.SPORT_USER || null;
 
-    function read(key, fallback) {
+    function apiUrl(path) {
+        return BASE + '/api/' + String(path).replace(/^\//, '');
+    }
+
+    async function request(path, options) {
+        options = options || {};
+
+        var headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
+        var body = options.body;
+
+        if (body !== undefined && body !== null && typeof body !== 'string') {
+            headers['Content-Type'] = 'application/json';
+            body = JSON.stringify(body);
+        }
+
+        var response;
         try {
-            var raw = localStorage.getItem(key);
-            return raw === null ? fallback : JSON.parse(raw);
-        } catch (e) {
-            return fallback;
+            response = await fetch(apiUrl(path), Object.assign(
+                { credentials: 'same-origin' },
+                options,
+                { headers: headers, body: body }
+            ));
+        } catch (error) {
+            throw new Error('Нет связи с сервером. Проверьте, что OpenServer запущен.');
+        }
+
+        var data = null;
+        try {
+            data = await response.json();
+        } catch (error) {
+            // ниже покажем понятную ошибку
+        }
+
+        if (!response.ok || (data && data.ok === false)) {
+            var apiError = new Error((data && data.error) || ('Ошибка сервера (' + response.status + ').'));
+            apiError.status = response.status;
+            apiError.field = data && data.field ? data.field : null;
+            throw apiError;
+        }
+
+        return data || {};
+    }
+
+    function setUser(nextUser) {
+        user = nextUser || null;
+        document.documentElement.classList.toggle('is-auth', !!user);
+    }
+
+    function flash(text) {
+        try {
+            sessionStorage.setItem(FLASH_KEY, text);
+        } catch (error) {
+            // приватный режим браузера
         }
     }
 
-    function write(key, value) {
-        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* приватный режим */ }
+    function takeFlash() {
+        try {
+            var text = sessionStorage.getItem(FLASH_KEY);
+            if (text) sessionStorage.removeItem(FLASH_KEY);
+            return text;
+        } catch (error) {
+            return null;
+        }
     }
 
-    function user() {
-        var u = read(USER_KEY, null);
-        return u && u.name ? u : null;
+    // Куда вернуть человека после входа: например, к конкретной метке на карте
+    function setReturn(path) {
+        try {
+            sessionStorage.setItem(RETURN_KEY, path);
+        } catch (error) {
+            // приватный режим браузера
+        }
     }
 
-    // Данные каждого пользователя храним отдельно
-    function userKey(prefix) {
-        var u = user();
-        return u ? 'sportmap:' + prefix + ':' + u.name.toLowerCase() : null;
-    }
-
-    function list(prefix) {
-        var key = userKey(prefix);
-        return key ? read(key, []) : [];
-    }
-
-    function save(prefix, value) {
-        var key = userKey(prefix);
-        if (key) write(key, value);
+    function takeReturn() {
+        try {
+            var path = sessionStorage.getItem(RETURN_KEY);
+            if (path) sessionStorage.removeItem(RETURN_KEY);
+            return path;
+        } catch (error) {
+            return null;
+        }
     }
 
     var SportStore = {
-        user: user,
-
-        login: function (u) { write(USER_KEY, { name: u.name, email: u.email || '' }); },
-
-        logout: function () {
-            try { localStorage.removeItem(USER_KEY); } catch (e) { /* ничего */ }
+        user: function () {
+            return user;
         },
 
-        // Мои метки (группы, которые я создал)
-        marks: function () { return list('marks'); },
-        addMark: function (g) {
-            var marks = list('marks');
-            marks.push(g);
-            save('marks', marks);
-        },
-        removeMark: function (id) {
-            save('marks', list('marks').filter(function (g) { return g.id !== id; }));
+        api: request,
+
+        url: function (path) {
+            path = String(path || '').replace(/^\//, '');
+            return BASE + '/' + path;
         },
 
-        // Группы, к которым я присоединился (id)
-        joined: function () { return list('joined'); },
-        join: function (id) {
-            var ids = list('joined');
-            if (ids.indexOf(id) === -1) ids.push(id);
-            save('joined', ids);
-        },
-        leave: function (id) {
-            save('joined', list('joined').filter(function (x) { return x !== id; }));
+        login: async function (login, password) {
+            var data = await request('auth.php', {
+                method: 'POST',
+                body: { action: 'login', login: login, password: password }
+            });
+            setUser(data.user);
+            return data.user;
         },
 
-        // Уведомление, которое покажется после перехода на другую страницу
-        flash: function (text) {
-            try { sessionStorage.setItem(FLASH_KEY, text); } catch (e) { /* ничего */ }
+        register: async function (payload) {
+            var data = await request('auth.php', {
+                method: 'POST',
+                body: Object.assign({ action: 'register' }, payload)
+            });
+            setUser(data.user);
+            return data.user;
         },
-        takeFlash: function () {
+
+        logout: async function () {
             try {
-                var text = sessionStorage.getItem(FLASH_KEY);
-                if (text) sessionStorage.removeItem(FLASH_KEY);
-                return text;
-            } catch (e) {
-                return null;
+                await request('auth.php', { method: 'POST', body: { action: 'logout' } });
+            } catch (error) {
+                // всё равно выходим на клиенте
             }
-        }
+            setUser(null);
+        },
+
+        refreshUser: async function () {
+            var data = await request('auth.php');
+            setUser(data.user);
+            return data.user;
+        },
+
+        groups: function (params) {
+            var query = params ? '?' + new URLSearchParams(params).toString() : '';
+            return request('groups.php' + query);
+        },
+
+        createGroup: function (payload) {
+            return request('groups.php', {
+                method: 'POST',
+                body: Object.assign({ action: 'create' }, payload)
+            });
+        },
+
+        deleteGroup: function (id) {
+            return request('groups.php', {
+                method: 'POST',
+                body: { action: 'delete', id: id }
+            });
+        },
+
+        join: function (id) {
+            return request('join.php', {
+                method: 'POST',
+                body: { action: 'join', id: id }
+            });
+        },
+
+        leave: function (id) {
+            return request('join.php', {
+                method: 'POST',
+                body: { action: 'leave', id: id }
+            });
+        },
+
+        profile: function () {
+            return request('profile.php');
+        },
+
+        chats: function (id) {
+            return request('chats.php' + (id ? '?id=' + encodeURIComponent(id) : ''));
+        },
+
+        sendMessage: function (id, message) {
+            return request('chats.php', {
+                method: 'POST',
+                body: { id: id, message: message }
+            });
+        },
+
+        flash: flash,
+        takeFlash: takeFlash,
+        setReturn: setReturn,
+        takeReturn: takeReturn
     };
 
     window.SportStore = SportStore;
 
-    // Шапка: если вошли, прячем «Войти / Регистрация» (стиль .is-auth в style.css)
-    if (user()) document.documentElement.classList.add('is-auth');
+    if (user) {
+        document.documentElement.classList.add('is-auth');
+    }
 })();

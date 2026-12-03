@@ -1,22 +1,35 @@
-const authDialog = document.getElementById('authDialog');
+(function () {
+    'use strict';
 
-document.addEventListener('click', function (event) {
-    const trigger = event.target.closest('#userBtn, [data-open-auth]');
-    if (!trigger) return;
+    var authDialog = document.getElementById('authDialog');
+    if (!authDialog) return;
 
-    // Уже вошли: иконка ведёт в профиль, «Присоединиться» на главной — на карту
-    if (window.SportStore && window.SportStore.user()) {
-        window.location.href = trigger.id === 'userBtn' ? 'profile.html' : 'map.html';
-        return;
-    }
+    document.addEventListener('click', function (event) {
+        var trigger = event.target.closest('#userBtn, [data-open-auth]');
+        if (!trigger) return;
 
-    authDialog.showModal();
-});
+        // Уже вошли: иконка ведёт в профиль, «Присоединиться» — к конкретной группе на карте
+        if (window.SportStore && window.SportStore.user()) {
+            var href = trigger.id === 'userBtn'
+                ? window.SportStore.url('profile.php')
+                : (trigger.dataset.href || window.SportStore.url('map.php'));
+            window.location.href = href;
+            return;
+        }
 
-authDialog.addEventListener('click', function (event) {
-    const clickedBackdrop = event.target === authDialog;
-    const clickedCross = event.target.closest('[data-close]');
-    if (clickedBackdrop || clickedCross) {
-        authDialog.close();
-    }
-});
+        // Гость нажал «Присоединиться» на главной: после входа вернём его к этой группе
+        if (trigger.dataset.href && window.SportStore) {
+            window.SportStore.setReturn(trigger.dataset.href);
+        }
+
+        authDialog.showModal();
+    });
+
+    authDialog.addEventListener('click', function (event) {
+        var clickedBackdrop = event.target === authDialog;
+        var clickedClose = event.target.closest('[data-close]');
+        if (clickedBackdrop || clickedClose) {
+            authDialog.close();
+        }
+    });
+})();

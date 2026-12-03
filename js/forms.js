@@ -1,5 +1,4 @@
-// Проверка форм входа и регистрации.
-// Пока нет сервера, «вход» только запоминает имя в браузере (js/store.js). Пароль нигде не хранится.
+// Проверка и отправка форм входа и регистрации через API.
 (function () {
     'use strict';
 
@@ -9,34 +8,43 @@
 
     // Уже вошли: на этих страницах делать нечего
     if (Store.user()) {
-        location.replace('profile.html');
+        location.replace(Store.url('profile.php'));
         return;
     }
 
     var kind = form.dataset.form; // 'login' или 'register'
+    var formError = document.getElementById('formError');
 
     var rules = {
         register: {
-            username: function (v) {
-                v = v.trim();
-                if (v.length < 2) return 'Имя должно быть не короче 2 символов.';
-                if (v.length > 30) return 'Имя должно быть не длиннее 30 символов.';
-                if (!/^[\p{L}\d _.\-]+$/u.test(v)) return 'Только буквы, цифры, пробел, точка, дефис и подчёркивание.';
+            username: function (value) {
+                value = value.trim();
+                if (value.length < 2) return 'Имя должно быть не короче 2 символов.';
+                if (value.length > 30) return 'Имя должно быть не длиннее 30 символов.';
+                if (!/^[\p{L}\d _.\-]+$/u.test(value)) {
+                    return 'Только буквы, цифры, пробел, точка, дефис и подчёркивание.';
+                }
                 return '';
             },
-            email: function (v) {
-                return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Введите email в формате name@example.com.';
+            email: function (value) {
+                return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+                    ? ''
+                    : 'Введите email в формате name@example.com.';
             },
-            password: function (v) {
-                return v.length >= 8 ? '' : 'Пароль должен быть не короче 8 символов.';
+            password: function (value) {
+                return value.length >= 8 ? '' : 'Пароль должен быть не короче 8 символов.';
             },
-            password2: function (v, values) {
-                return v === values.password ? '' : 'Пароли не совпадают.';
+            password2: function (value, values) {
+                return value === values.password ? '' : 'Пароли не совпадают.';
             }
         },
         login: {
-            login: function (v) { return v.trim() ? '' : 'Введите логин.'; },
-            password: function (v) { return v ? '' : 'Введите пароль.'; }
+            login: function (value) {
+                return value.trim() ? '' : 'Введите логин.';
+            },
+            password: function (value) {
+                return value ? '' : 'Введите пароль.';
+            }
         }
     }[kind];
 
@@ -52,51 +60,104 @@
     });
 
     function values() {
-        var out = {};
-        Object.keys(rules).forEach(function (name) { out[name] = form.elements[name].value; });
-        return out;
+        var result = {};
+        Object.keys(rules).forEach(function (name) {
+            result[name] = form.elements[name].value;
+        });
+        return result;
     }
 
     function check(name) {
         var input = form.elements[name];
         var box = document.getElementById(input.id + '-error');
         var message = rules[name](input.value, values());
+
         input.classList.toggle('field__control--invalid', !!message);
         input.setAttribute('aria-invalid', message ? 'true' : 'false');
         box.textContent = message;
         box.hidden = !message;
+
         return !message;
+    }
+
+    function setFormError(text) {
+        if (!formError) return;
+        formError.textContent = text || '';
+        formError.hidden = !text;
+    }
+
+    function showServerError(error) {
+        if (error.field && form.elements[error.field]) {
+            var input = form.elements[error.field];
+            var box = document.getElementById(input.id + '-error');
+            if (box) {
+                box.textContent = error.message;
+                box.hidden = false;
+            }
+            input.classList.add('field__control--invalid');
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+            return;
+        }
+
+        setFormError(error.message);
     }
 
     // Пока человек исправляет поле, снимаем ошибку, как только оно стало верным
     form.addEventListener('input', function (event) {
+        setFormError('');
+
         var name = event.target.name;
         if (!rules[name]) return;
+
         if (event.target.classList.contains('field__control--invalid')) check(name);
-        if (name === 'password' && kind === 'register' && form.elements.password2.value) check('password2');
+        if (name === 'password' && kind === 'register' && form.elements.password2.value) {
+            check('password2');
+        }
     });
 
-    form.addEventListener('submit', function (event) {
+    form.addEventListener('submit', async function (event) {
         event.preventDefault();
+        setFormError('');
 
         var firstBad = null;
         Object.keys(rules).forEach(function (name) {
             if (!check(name) && !firstBad) firstBad = form.elements[name];
         });
+
         if (firstBad) {
             firstBad.focus();
             return;
         }
 
-        if (kind === 'register') {
-            var name = form.elements.username.value.trim();
-            Store.login({ name: name, email: form.elements.email.value.trim() });
-            Store.flash('Аккаунт создан. Добро пожаловать, ' + name + '!');
-        } else {
-            var login = form.elements.login.value.trim();
-            Store.login({ name: login });
-            Store.flash('Вы вошли как ' + login);
+        var submit = form.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = true;
+
+        try {
+            if (kind === 'register') {
+                var name = form.elements.username.value.trim();
+                await Store.register({
+                    username: name,
+                    email: form.elements.email.value.trim(),
+                    password: form.elements.password.value
+                });
+                Store.flash('Аккаунт создан. Добро пожаловать, ' + name + '!');
+            } else {
+                var login = form.elements.login.value.trim();
+                await Store.login(login, form.elements.password.value);
+                Store.flash('Вы вошли как ' + login);
+            }
+
+            // Если человек пришёл из «Присоединиться» на главной, вернём его к этой группе
+            var returnTo = Store.takeReturn();
+            var safeReturn = returnTo && returnTo.charAt(0) === '/' &&
+                returnTo.charAt(1) !== '/' && returnTo.charAt(1) !== '\\';
+
+            location.href = safeReturn ? returnTo : Store.url('map.php');
+        } catch (error) {
+            showServerError(error);
+        } finally {
+            if (submit) submit.disabled = false;
         }
-        location.href = 'map.html';
     });
 })();

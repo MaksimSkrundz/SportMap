@@ -11,29 +11,19 @@
     var resultsEl = document.querySelector('.results');
     var countEl = document.querySelector('.sidebar__count');
     var emptyEl = document.getElementById('resultsEmpty');
+    var searchEl = document.querySelector('input[name="q"]');
 
-    var GRODNO = [23.8295, 53.6778]; // долгота, широта
-
-    /* ===== Данные: чужие группы + мои метки + мои вступления ===== */
-
-    var GROUPS = D.BASE_GROUPS.map(function (g) { return Object.assign({}, g); });
-
-    Store.marks().forEach(function (m) {
-        GROUPS.push(Object.assign({}, m, { mine: true }));
+    var GROUPS = (window.SPORT_GROUPS || []).map(function (group) {
+        return Object.assign({}, group);
     });
 
-    var joinedIds = Store.joined();
-    GROUPS.forEach(function (g) {
-        if (!g.mine && joinedIds.indexOf(g.id) !== -1) {
-            g.have += 1;
-            g.joined = true;
-        }
-        g.status = D.statusFor(g.have, g.total);
-    });
+    var items = {};
+    var openedId = null;
+    var map = null;
 
-    var nextId = GROUPS.reduce(function (max, g) { return Math.max(max, g.id); }, 0) + 1;
-
-    function lngLat(g) { return [g.lng, g.lat]; } // Берёт группу и возвращает пару координат в нужном Яндексу порядке
+    function latLng(group) {
+        return [group.lat, group.lng];
+    }
 
     function findGroup(id) {
         for (var i = 0; i < GROUPS.length; i++) {
@@ -44,57 +34,63 @@
 
     /* ===== Разметка карточек ===== */
 
-    function popupHtml(g) {
-        var st = STATUS[g.status];
+    function popupHtml(group) {
+        var status = STATUS[group.status] || STATUS.open;
         var button;
-        if (g.mine || g.joined) {
+
+        if (group.mine || group.joined) {
             button = '<span class="btn gp__btn gp__btn--full">Вы в группе</span>';
-        } else if (g.status === 'full') {
+        } else if (group.status === 'full') {
             button = '<span class="btn gp__btn gp__btn--full">Группа набрана</span>';
         } else {
-            button = '<button class="btn btn--primary gp__btn" type="button" data-join="' + g.id + '">Присоединиться</button>';
+            button = '<button class="btn btn--primary gp__btn" type="button" data-join="' + group.id + '">Присоединиться</button>';
         }
+
         return '<div class="gp">' +
-            '<span class="chip ' + st.chip + '">' + st.text + '</span>' +
-            '<h3 class="gp__title">' + esc(g.name) + ' · ' + esc(g.time) + '</h3>' +
-            '<p class="gp__text">' + esc(g.place) + '</p>' +
-            '<p class="gp__text">' + g.have + ' из ' + g.total + ' · чат с ' + esc(g.chat) + '</p>' +
-            (g.desc ? '<p class="gp__text gp__desc">' + esc(g.desc) + '</p>' : '') +
+            '<span class="chip ' + status.chip + '">' + status.text + '</span>' +
+            '<h3 class="gp__title">' + esc(group.name) + ' · ' + esc(group.time) + '</h3>' +
+            '<p class="gp__text">' + esc(group.place) + '</p>' +
+            '<p class="gp__text">' + group.have + ' из ' + group.total + ' · чат с ' + esc(group.chat) + '</p>' +
+            (group.desc ? '<p class="gp__text gp__desc">' + esc(group.desc) + '</p>' : '') +
             button +
             '</div>';
     }
 
-    function listInnerHtml(g) {
-        var st = STATUS[g.status];
+    function listInnerHtml(group) {
+        var status = STATUS[group.status] || STATUS.open;
         return '<span class="result__row">' +
-            '<span class="chip ' + st.chip + '">' + st.text + '</span>' +
-            '<span class="result__time">' + esc(g.time) + '</span>' +
+            '<span class="chip ' + status.chip + '">' + status.text + '</span>' +
+            '<span class="result__time">' + esc(group.time) + '</span>' +
             '</span>' +
-            '<span class="result__name">' + esc(g.name) + '</span>' +
-            '<span class="result__text">' + esc(g.place) + '</span>' +
-            '<span class="result__text">' + g.have + ' из ' + g.total + ' · чат с ' + esc(g.chat) + '</span>';
+            '<span class="result__name">' + esc(group.name) + '</span>' +
+            '<span class="result__text">' + esc(group.place) + '</span>' +
+            '<span class="result__text">' + group.have + ' из ' + group.total + ' · чат с ' + esc(group.chat) + '</span>';
     }
 
-    function createListItem(g) {
+    function createListItem(group) {
         var li = document.createElement('li');
         li.className = 'results__item';
-        li.dataset.sport = g.sport;
-        li.innerHTML = '<a data-group="' + g.id + '" class="result" href="#">' + listInnerHtml(g) + '</a>';
+        li.dataset.sport = group.sport;
+        li.innerHTML = '<a data-group="' + group.id + '" class="result" href="#">' + listInnerHtml(group) + '</a>';
         return li;
     }
 
     // Список слева: сначала мои метки (новые сверху), потом остальные
     function renderResults() {
-        var mine = GROUPS.filter(function (g) { return g.mine; }).reverse();
-        var others = GROUPS.filter(function (g) { return !g.mine; });
+        var mine = GROUPS.filter(function (group) { return group.mine; }).reverse();
+        var others = GROUPS.filter(function (group) { return !group.mine; });
+
         resultsEl.innerHTML = '';
-        mine.concat(others).forEach(function (g) { resultsEl.appendChild(createListItem(g)); });
+        mine.concat(others).forEach(function (group) {
+            resultsEl.appendChild(createListItem(group));
+        });
     }
 
-    function plural(n) {
-        var n10 = n % 10, n100 = n % 100;
-        if (n10 === 1 && n100 !== 11) return 'группа';
-        if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return 'группы';
+    function plural(number) {
+        var last = number % 10;
+        var lastTwo = number % 100;
+        if (last === 1 && lastTwo !== 11) return 'группа';
+        if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'группы';
         return 'групп';
     }
 
@@ -103,14 +99,79 @@
         return checked ? checked.value : 'all';
     }
 
+    function currentPeriod() {
+        var checked = document.querySelector('input[name="time"]:checked');
+        return checked ? checked.value : 'all';
+    }
+
+    // Дата по Минску в виде YYYY-MM-DD: фильтры не зависят от часового пояса браузера
+    function minskDate(value) {
+        var date = new Date(value);
+
+        try {
+            var parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Europe/Minsk',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(date);
+
+            var result = {};
+            parts.forEach(function (part) {
+                if (part.type !== 'literal') result[part.type] = part.value;
+            });
+
+            if (result.year && result.month && result.day) {
+                return result.year + '-' + result.month + '-' + result.day;
+            }
+        } catch (error) {
+            // ниже обычная локальная дата
+        }
+
+        return date.getFullYear() + '-' + D.pad(date.getMonth() + 1) + '-' + D.pad(date.getDate());
+    }
+
+    function matchesFilters(group) {
+        var sport = currentSport();
+        if (sport !== 'all' && group.sport !== sport) return false;
+
+        var period = currentPeriod();
+        if (period !== 'all') {
+            var startsAt = new Date(group.startsAt);
+            var now = new Date();
+
+            if (period === 'now') {
+                var difference = startsAt.getTime() - now.getTime();
+                if (difference < 0 || difference > 2 * 60 * 60 * 1000) return false;
+            } else if (period === 'today') {
+                if (minskDate(startsAt) !== minskDate(now)) return false;
+            } else if (period === 'tomorrow') {
+                if (minskDate(startsAt) !== minskDate(Date.now() + 24 * 60 * 60 * 1000)) return false;
+            }
+        }
+
+        if (searchEl) {
+            var query = searchEl.value.trim().toLowerCase();
+            if (query && (group.name + ' ' + group.place).toLowerCase().indexOf(query) === -1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     // Прячет лишние карточки списка, обновляет счётчик и пустое состояние
-    function updateList(sport) {
+    function updateList() {
         var shown = 0;
+
         resultsEl.querySelectorAll('.results__item').forEach(function (li) {
-            var visible = sport === 'all' || li.dataset.sport === sport;
+            var link = li.querySelector('.result');
+            var group = link ? findGroup(Number(link.dataset.group)) : null;
+            var visible = !!group && matchesFilters(group);
             li.hidden = !visible;
             if (visible) shown++;
         });
+
         countEl.textContent = shown ? 'Найдено ' + shown + ' ' + plural(shown) : '';
         countEl.hidden = !shown;
         emptyEl.hidden = shown > 0;
@@ -118,56 +179,32 @@
 
     // Список и счётчик готовы сразу, не дожидаясь карты
     renderResults();
-    updateList(currentSport());
+    updateList();
 
     function showError(text) {
-        mapBox.innerHTML = '<p class="map__error">' + text + '</p>';
+        mapBox.innerHTML = '<p class="map__error">' + esc(text) + '</p>';
     }
 
-    if (typeof ymaps3 === 'undefined') {
-        showError('Не удалось загрузить Яндекс Карты...');
+    if (typeof L === 'undefined') {
+        showError('Не удалось загрузить библиотеку карты. Проверьте, что папка vendor/leaflet на месте.');
         return;
     }
 
-    async function initMap() {
-        await ymaps3.ready;
-
-        var YMap = ymaps3.YMap;
-        var YMapDefaultSchemeLayer = ymaps3.YMapDefaultSchemeLayer;     // сама карта (схема)
-        var YMapDefaultFeaturesLayer = ymaps3.YMapDefaultFeaturesLayer; // слой для меток
-        var YMapMarker = ymaps3.YMapMarker;
-        var YMapControls = ymaps3.YMapControls;
-        var YMapListener = ymaps3.YMapListener;
-
-        var map = new YMap(
-            mapBox,
-            { location: { center: GRODNO, zoom: 13 } },
-            [new YMapDefaultSchemeLayer({}), new YMapDefaultFeaturesLayer({})]
-        );
-
-        // Курсор «сжатая рука» на время перетаскивания карты (стили — в css/map.css)
-        mapBox.addEventListener('pointerdown', function (e) {
-            if (e.button !== 0) return;
-            if (e.target.closest('.ymarker, button, a, [role="button"]')) return;
-            mapBox.classList.add('is-dragging');
-        });
-        ['pointerup', 'pointercancel', 'blur'].forEach(function (name) {
-            window.addEventListener(name, function () {
-                mapBox.classList.remove('is-dragging');
-            });
+    function initMap() {
+        map = L.map(mapBox, {
+            center: [53.6778, 23.8295],
+            zoom: 13,
+            minZoom: 10,
+            maxZoom: 19,
+            zoomControl: false
         });
 
-        try {
-            ymaps3.import.registerCdn('https://cdn.jsdelivr.net/npm/{package}',
-                ['@yandex/ymaps3-default-ui-theme@0.0']);
-            var ui = await ymaps3.import('@yandex/ymaps3-default-ui-theme');
-            map.addChild(new YMapControls({ position: 'right' }).addChild(new ui.YMapZoomControl({})));
-        } catch (e) {
-            console.warn('Кнопки масштаба не загрузились:', e);
-        }
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+        }).addTo(map);
 
-        var items = {};
-        var openedId = null;
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
 
         function setActive(id) {
             resultsEl.querySelectorAll('.result').forEach(function (link) {
@@ -177,146 +214,120 @@
 
         function closePopup() {
             if (openedId === null) return;
-            var item = items[openedId];
-            item.popup.hidden = true;
-            item.marker.update({ zIndex: 1 });
-            openedId = null;
-            setActive(null);
+            map.closePopup();
         }
 
-        function keepInside(popup) {
-            popup.style.transform = '';
-            popup.style.setProperty('--shift', '0px');
-            popup.classList.remove('ypopup--below');
-
-            var box = mapBox.getBoundingClientRect();
-            var rect = popup.getBoundingClientRect();
-            var gap = 8;
-
-            if (rect.top < box.top + gap) {
-                popup.classList.add('ypopup--below');
-            }
-            var dx = 0;
-            if (rect.left < box.left + gap) dx = box.left + gap - rect.left;
-            else if (rect.right > box.right - gap) dx = box.right - gap - rect.right;
-            if (dx) {
-                popup.style.transform = 'translateX(calc(-50% + ' + dx + 'px))';
-                popup.style.setProperty('--shift', dx + 'px');
-            }
+        function iconFor(group) {
+            var status = STATUS[group.status] || STATUS.open;
+            return L.divIcon({
+                className: 'sm-marker',
+                html: '<button type="button" class="sm-pin ' + status.pin + '" aria-label="' +
+                    esc(group.name + ', ' + group.time + ', ' + group.place) + '"></button>',
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
+                popupAnchor: [0, -18]
+            });
         }
 
-        function openPopup(id) {
-            if (openedId === id) return;
-            closePopup();
-            var item = items[id];
-            item.popup.hidden = false;
-            keepInside(item.popup);
-            item.marker.update({ zIndex: 2000 });
-            openedId = id;
-            setActive(id);
-        }
-
-        function fillPopup(popup, g) {
-            popup.innerHTML = popupHtml(g) +
-                '<button class="ypopup__close" type="button" aria-label="Закрыть">&times;</button>';
-            popup.querySelector('.ypopup__close').addEventListener('click', closePopup);
-        }
-
-        // Создаёт на карте метку для группы
-        function addGroup(g) {
-            var root = document.createElement('div');
-            root.className = 'ymarker';
-
-            var pin = document.createElement('button');
-            pin.type = 'button';
-            pin.className = 'ypin ' + STATUS[g.status].pin;
-            pin.setAttribute('aria-label', g.name + ', ' + g.time + ', ' + g.place);
-
-            var popup = document.createElement('div');
-            popup.className = 'ypopup';
-            popup.hidden = true;
-            fillPopup(popup, g);
-
-            root.appendChild(pin);
-            root.appendChild(popup);
-
-            pin.addEventListener('click', function () {
-                if (openedId === g.id) closePopup(); else openPopup(g.id);
+        function addGroup(group) {
+            var marker = L.marker(latLng(group), {
+                icon: iconFor(group),
+                keyboard: false,
+                riseOnHover: true,
+                title: group.name + ' · ' + group.time
             });
 
-            var marker = new YMapMarker({ coordinates: lngLat(g), zIndex: 1 }, root);
-            map.addChild(marker);
-            items[g.id] = { group: g, marker: marker, pin: pin, popup: popup, onMap: true };
+            marker.bindPopup(L.popup({
+                className: 'sm-popup',
+                closeButton: true,
+                autoPanPadding: [24, 24],
+                maxWidth: 300,
+                minWidth: 240
+            }).setContent(popupHtml(group)));
+
+            marker.on('popupopen', function () {
+                openedId = group.id;
+                marker.setZIndexOffset(1000);
+                setActive(group.id);
+            });
+
+            marker.on('popupclose', function () {
+                marker.setZIndexOffset(0);
+                if (openedId === group.id) {
+                    openedId = null;
+                    setActive(null);
+                }
+            });
+
+            marker.addTo(map);
+            items[group.id] = { group: group, marker: marker, onMap: true };
         }
 
         GROUPS.forEach(addGroup);
 
-        // После изменения группы (вступили) обновляем метку, карточку и строку списка
-        function refreshGroup(g) {
-            g.status = D.statusFor(g.have, g.total);
-            var item = items[g.id];
-            item.pin.className = 'ypin ' + STATUS[g.status].pin;
-            fillPopup(item.popup, g);
-            var link = resultsEl.querySelector('.result[data-group="' + g.id + '"]');
-            if (link) link.innerHTML = listInnerHtml(g);
+        // После изменения группы (вступили, создали) обновляем метку, карточку и строку списка
+        function applyGroup(group) {
+            var index = GROUPS.findIndex(function (item) { return item.id === group.id; });
+            if (index === -1) GROUPS.push(group);
+            else GROUPS[index] = group;
+
+            var item = items[group.id];
+            if (item) {
+                item.group = group;
+                item.marker.setIcon(iconFor(group));
+                item.marker.setPopupContent(popupHtml(group));
+            }
+
+            var link = resultsEl.querySelector('.result[data-group="' + group.id + '"]');
+            if (link) link.innerHTML = listInnerHtml(group);
         }
 
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') closePopup();
         });
 
-        mapBox.addEventListener('click', function (event) {
-            if (!event.target.closest('.ymarker')) closePopup();
-        });
+        function fitVisible(animate) {
+            var visible = GROUPS.filter(function (group) {
+                return items[group.id] && items[group.id].onMap;
+            });
 
-        function fitVisible() {
-            var visible = GROUPS.filter(function (g) { return items[g.id].onMap; });
             if (!visible.length) return;
 
             if (visible.length === 1) {
-                map.setLocation({ center: lngLat(visible[0]), zoom: 15, duration: 400 });
+                map.setView(latLng(visible[0]), 15, { animate: !!animate });
                 return;
             }
-            var lngs = visible.map(function (g) { return g.lng; });
-            var lats = visible.map(function (g) { return g.lat; });
-            var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
-            var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
-            var padLng = Math.max((maxLng - minLng) * 0.3, 0.004);
-            var padLat = Math.max((maxLat - minLat) * 0.3, 0.003);
-            map.setLocation({
-                bounds: [[minLng - padLng, minLat - padLat], [maxLng + padLng, maxLat + padLat]],
-                duration: 400
+
+            map.fitBounds(L.latLngBounds(visible.map(latLng)), {
+                padding: [40, 40],
+                maxZoom: 15,
+                animate: !!animate
             });
         }
-        fitVisible();
+        fitVisible(false);
 
         // Летим к группе и открываем её карточку
         function focusGroup(id) {
-            var FLY_MS = 600;
+            var item = items[id];
+            if (!item || !item.onMap) return;
 
-            map.setLocation({ center: lngLat(items[id].group), zoom: 15, duration: FLY_MS });
-            openPopup(id);
-
-            // Пока карта едет, сдвиг карточки считать рано: сбрасываем и считаем заново, когда доехали
-            var popup = items[id].popup;
-            popup.style.transform = '';
-            popup.style.setProperty('--shift', '0px');
-            popup.classList.remove('ypopup--below');
-
-            setTimeout(function () {
-                if (openedId === id) keepInside(popup);
-            }, FLY_MS + 100);
+            map.flyTo(latLng(item.group), 15, { duration: 0.5 });
+            item.marker.openPopup();
         }
 
-        // Ссылка из профиля: map.html#group-5 сразу показывает группу
+        // Ссылка из профиля: map.php#group-5 сразу показывает группу
         var hashMatch = /^#group-(\d+)$/.exec(location.hash);
-        if (hashMatch && items[Number(hashMatch[1])]) {
+        if (hashMatch) {
             var hashId = Number(hashMatch[1]);
-            if (currentSport() !== 'all' && currentSport() !== items[hashId].group.sport) {
-                document.querySelector('input[name="sport"][value="all"]').checked = true;
-                applyFilter('all');
+            if (items[hashId]) {
+                if (currentSport() !== 'all' || currentPeriod() !== 'all' || (searchEl && searchEl.value)) {
+                    document.querySelector('input[name="sport"][value="all"]').checked = true;
+                    document.querySelector('input[name="time"][value="all"]').checked = true;
+                    if (searchEl) searchEl.value = '';
+                    applyFilter();
+                }
+                focusGroup(hashId);
             }
-            focusGroup(hashId);
         }
 
         // Клик по группе в списке (делегирование: работает и для новых карточек)
@@ -329,28 +340,43 @@
             mapBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
 
-        /* ===== Фильтр по виду спорта ===== */
+        /* ===== Фильтры ===== */
 
-        // Показывает/прячет метки и карточки списка (карту не двигает)
-        function applyFilter(sport) {
-            GROUPS.forEach(function (g) {
-                var item = items[g.id];
-                var visible = sport === 'all' || g.sport === sport;
-                if (visible && !item.onMap) { map.addChild(item.marker); item.onMap = true; }
-                if (!visible && item.onMap) { map.removeChild(item.marker); item.onMap = false; }
+        function applyFilter() {
+            GROUPS.forEach(function (group) {
+                var item = items[group.id];
+                if (!item) return;
+
+                var visible = matchesFilters(group);
+                if (visible && !item.onMap) {
+                    item.marker.addTo(map);
+                    item.onMap = true;
+                }
+                if (!visible && item.onMap) {
+                    item.marker.closePopup();
+                    map.removeLayer(item.marker);
+                    item.onMap = false;
+                }
             });
-            updateList(sport);
+
+            updateList();
         }
 
-        function applySportFilter(sport) {
+        function applyFilterAndFit() {
             closePopup();
-            applyFilter(sport);
-            fitVisible();
+            applyFilter();
+            fitVisible(true);
         }
 
         document.querySelectorAll('input[name="sport"]').forEach(function (input) {
-            input.addEventListener('change', function () { applySportFilter(input.value); });
+            input.addEventListener('change', applyFilterAndFit);
         });
+        document.querySelectorAll('input[name="time"]').forEach(function (input) {
+            input.addEventListener('change', applyFilterAndFit);
+        });
+        if (searchEl) {
+            searchEl.addEventListener('input', applyFilter);
+        }
 
         /* ===== Вступление в группу ===== */
 
@@ -360,21 +386,22 @@
             if (dialog && !dialog.open) dialog.showModal();
         }
 
-        mapBox.addEventListener('click', function (event) {
-            var btn = event.target.closest('[data-join]');
-            if (!btn) return;
+        mapBox.addEventListener('click', async function (event) {
+            var button = event.target.closest('[data-join]');
+            if (!button) return;
             if (!Store.user()) return needLogin();
 
-            var g = findGroup(Number(btn.dataset.join));
-            if (!g || g.mine || g.joined || g.status === 'full') return;
+            button.disabled = true;
 
-            g.have += 1;
-            g.joined = true;
-            Store.join(g.id);
-            refreshGroup(g);
-            if (openedId === g.id) keepInside(items[g.id].popup);
-            if (typeof window.showToast === 'function') {
-                window.showToast('Вы присоединились: ' + g.name + ', ' + g.time);
+            try {
+                var data = await Store.join(Number(button.dataset.join));
+                applyGroup(data.group);
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Вы присоединились: ' + data.group.name + ', ' + data.group.time);
+                }
+            } catch (error) {
+                if (typeof window.showToast === 'function') window.showToast(error.message);
+                button.disabled = false;
             }
         });
 
@@ -387,20 +414,40 @@
         var markDesc = document.getElementById('markDesc');
         var markDescCount = document.getElementById('markDescCount');
 
-        var pendingCoords = null;        // [lng, lat], откуда пришёл клик
-        var press = { onMarker: false, popupWasOpen: false };
+        var pendingCoords = null;
+        var press = { popupWasOpen: false, at: 0 };
         var clickTimer = null;
 
-        // Время по умолчанию: ближайшие полчаса через час
+        // Текущее время по Минску: метка создаётся на сервере в этом часовом поясе
+        function minskNow() {
+            try {
+                var parts = new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Europe/Minsk',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hourCycle: 'h23'
+                }).formatToParts(new Date());
+
+                var result = { hours: 0, minutes: 0 };
+                parts.forEach(function (part) {
+                    if (part.type === 'hour') result.hours = Number(part.value);
+                    if (part.type === 'minute') result.minutes = Number(part.value);
+                });
+                return result;
+            } catch (error) {
+                var date = new Date();
+                return { hours: date.getHours(), minutes: date.getMinutes() };
+            }
+        }
+
         function defaultTime() {
-            var d = new Date(Date.now() + 60 * 60000);
-            var m = d.getMinutes() < 30 ? 30 : 60;
-            d.setMinutes(m, 0, 0);
-            return D.pad(d.getHours()) + ':' + D.pad(d.getMinutes());
+            var now = minskNow();
+            var total = now.hours * 60 + now.minutes + 60;
+            total = Math.ceil(total / 30) * 30 % 1440;
+            return D.pad(Math.floor(total / 60)) + ':' + D.pad(total % 60);
         }
 
         function openMarkForm(coords) {
-            // Ставить метки могут только вошедшие
             if (!Store.user()) return needLogin();
 
             pendingCoords = coords;
@@ -408,7 +455,9 @@
             markError.hidden = true;
 
             var sport = currentSport();
-            var radio = markForm.querySelector('input[name="markSport"][value="' + (sport === 'all' ? 'volleyball' : sport) + '"]');
+            var radio = markForm.querySelector(
+                'input[name="markSport"][value="' + (sport === 'all' ? 'volleyball' : sport) + '"]'
+            );
             radio.checked = true;
 
             markForm.elements.time.value = defaultTime();
@@ -429,26 +478,34 @@
                 clickTimer = null;
                 return;
             }
+
             clickTimer = setTimeout(function () {
                 clickTimer = null;
                 openMarkForm(coords);
             }, 260);
         }
 
-        // Запоминаем, куда нажали: по метке или при открытой карточке форму открывать не нужно
-        mapBox.addEventListener('pointerdown', function (e) {
-            press.onMarker = !!e.target.closest('.ymarker');
-            press.popupWasOpen = openedId !== null;
+        // Запоминаем, была ли открыта карточка: клик по карте в этот момент только закрывает её
+        mapBox.addEventListener('pointerdown', function (event) {
+            press.popupWasOpen = openedId !== null && !event.target.closest('.sm-marker, .leaflet-control');
+            press.at = Date.now();
         }, true);
 
-        map.addChild(new YMapListener({
-            layer: 'any',
-            onClick: function (object, event) {
-                if (press.onMarker || press.popupWasOpen) return;
-                if (!event || !event.coordinates) return;
-                onMapClick(event.coordinates);
+        map.on('click', function (event) {
+            var popupWasOpen = press.popupWasOpen && Date.now() - press.at < 1000;
+            press.popupWasOpen = false;
+
+            if (popupWasOpen) return;
+            if (!event.latlng) return;
+            onMapClick([event.latlng.lng, event.latlng.lat]);
+        });
+
+        map.on('dblclick', function () {
+            if (clickTimer) {
+                clearTimeout(clickTimer);
+                clickTimer = null;
             }
-        }));
+        });
 
         markDesc.addEventListener('input', function () {
             markDescCount.textContent = markDesc.value.length + ' / 200';
@@ -460,9 +517,11 @@
             if (clickedBackdrop || clickedClose) markDialog.close();
         });
 
-        markDialog.addEventListener('close', function () { pendingCoords = null; });
+        markDialog.addEventListener('close', function () {
+            pendingCoords = null;
+        });
 
-        markForm.addEventListener('submit', function (event) {
+        markForm.addEventListener('submit', async function (event) {
             event.preventDefault();
             if (!pendingCoords) return;
 
@@ -471,7 +530,7 @@
             var time = String(data.get('time') || '');
             var total = Number(data.get('total'));
             var place = String(data.get('place') || '').trim();
-            var desc = String(data.get('desc') || '').trim();
+            var description = String(data.get('desc') || '').trim();
 
             if (!SPORTS[sport]) return showMarkError('Выберите активность.');
             if (!/^\d{2}:\d{2}$/.test(time)) return showMarkError('Укажите время встречи.');
@@ -479,52 +538,55 @@
                 return showMarkError('Количество человек: от 2 до 30.');
             }
 
-            var g = {
-                id: nextId++,
-                sport: sport,
-                name: SPORTS[sport],
-                time: time,
-                place: place || 'Место на карте',
-                desc: desc,
-                have: 1, // вы уже в группе
-                total: total,
-                status: D.statusFor(1, total),
-                chat: D.chatTime(time),
-                lat: pendingCoords[1],
-                lng: pendingCoords[0],
-                mine: true
-            };
+            var submitButton = markForm.querySelector('button[type="submit"]');
+            if (submitButton) submitButton.disabled = true;
 
-            markDialog.close();
-            placeGroup(g);
+            try {
+                var result = await Store.createGroup({
+                    sport: sport,
+                    time: time,
+                    total: total,
+                    place: place,
+                    desc: description,
+                    lat: pendingCoords[1],
+                    lng: pendingCoords[0]
+                });
+
+                markDialog.close();
+                placeGroup(result.group);
+            } catch (error) {
+                showMarkError(error.message);
+            } finally {
+                if (submitButton) submitButton.disabled = false;
+            }
         });
 
-        // Новая метка: на карту, в список, в хранилище, и сразу показываем её
-        function placeGroup(g) {
-            GROUPS.push(g);
-            Store.addMark({
-                id: g.id, sport: g.sport, name: g.name, time: g.time, place: g.place, desc: g.desc,
-                have: g.have, total: g.total, chat: g.chat, lat: g.lat, lng: g.lng
-            });
-            addGroup(g);
-            resultsEl.insertBefore(createListItem(g), resultsEl.firstChild);
+        // Новая метка: на карту, в список и сразу показываем её
+        function placeGroup(group) {
+            GROUPS.push(group);
+            addGroup(group);
+            resultsEl.insertBefore(createListItem(group), resultsEl.firstChild);
 
-            // Если включён фильтр другого вида спорта, метку бы не было видно: сбрасываем на «Все»
-            var sport = currentSport();
-            if (sport !== 'all' && sport !== g.sport) {
-                document.querySelector('input[name="sport"][value="all"]').checked = true;
-                applyFilter('all');
-            } else {
-                applyFilter(sport);
+            // Сбрасываем фильтры, чтобы новая метка точно была видна
+            var sportAll = document.querySelector('input[name="sport"][value="all"]');
+            var timeAll = document.querySelector('input[name="time"][value="all"]');
+            if (sportAll) sportAll.checked = true;
+            if (timeAll) timeAll.checked = true;
+            if (searchEl) searchEl.value = '';
+
+            applyFilter();
+            focusGroup(group.id);
+
+            if (typeof window.showToast === 'function') {
+                window.showToast('Метка поставлена');
             }
-
-            focusGroup(g.id);
-            if (typeof window.showToast === 'function') window.showToast('Метка поставлена');
         }
     }
 
-    initMap().catch(function (error) {
+    try {
+        initMap();
+    } catch (error) {
         console.error(error);
-        showError('Карта не запустилась. Откройте консоль (F12): там будет причина, чаще всего это ключ.');
-    });
+        showError('Карта не запустилась. Обновите страницу и проверьте интернет.');
+    }
 })();

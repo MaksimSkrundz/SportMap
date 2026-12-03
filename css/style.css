@@ -376,6 +376,14 @@ html {
     margin-top: auto;
 }
 
+.group__btn--full {
+    border-color: #E2E8F0;
+    background: #E2E8F0;
+    color: var(--muted);
+    cursor: default;
+    pointer-events: none;
+}
+
 .chip--amber {
     background: #FEF3C7;
     color: #B45309;
@@ -497,6 +505,13 @@ html {
 
 .user:hover {
     color: var(--primary);
+}
+
+.user__initials {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
 }
 
 @media (max-width: 1199px) {
@@ -916,6 +931,20 @@ body:has(.auth-dialog[open]) {
 }
 
 /* ===== Ошибки в формах (js/forms.js) ===== */
+.form__error {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #FEF2F2;
+    color: #B91C1C;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.form__error[hidden] {
+    display: none;
+}
+
 .field__error {
     margin: 0;
     font-size: 13px;
